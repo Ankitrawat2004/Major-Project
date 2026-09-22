@@ -16,7 +16,7 @@
   ].map((listing) => String(listing._id)));
   const otherFavourites = allListings.filter((listing) => !usedIds.has(String(listing._id)));
 
-  const homeSections = [
+  const defaultSections = [
     {
       title: "Popular homes in Noida",
       listings: noidaListings.length ? noidaListings : allListings.slice(0, 6)
@@ -34,9 +34,37 @@
       listings: otherFavourites.slice(0, 8)
     }
   ].filter(section => section.listings.length);
+
+  const homeSections = searchMode
+    ? [{
+        title: searchMode === "nearby"
+          ? "Stays near your current location"
+          : `Stays in ${selectedDestination}`,
+        listings: allListings
+      }]
+    : defaultSections;
 %>
 
 <main class="airbnb-home">
+  <% if (searchMode) { %>
+    <div class="search-results-heading">
+      <div>
+        <p><%= allListings.length %> <%= allListings.length === 1 ? "stay" : "stays" %> found</p>
+        <h1><%= searchMode === "nearby" ? "Places near you" : `Explore ${selectedDestination}` %></h1>
+      </div>
+      <a href="/listings">Clear search</a>
+    </div>
+  <% } %>
+
+  <% if (searchMode && !allListings.length) { %>
+    <section class="empty-search">
+      <span class="empty-search-icon"><i class="fa-solid fa-map-location-dot"></i></span>
+      <h2>No nearby stays found yet</h2>
+      <p>Try another destination from the Where menu or explore all available homes.</p>
+      <a href="/listings">Explore all homes</a>
+    </section>
+  <% } %>
+
   <% homeSections.forEach((section, sectionIndex) => { %>
     <section class="home-section" aria-labelledby="section-title-<%= sectionIndex %>">
       <div class="section-heading">

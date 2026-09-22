@@ -48,11 +48,44 @@
       </div>
     </div>
 
-    <form class="home-search" action="/listings" method="get" role="search">
-      <label class="search-field search-where">
+    <form class="home-search" action="/listings" method="get" role="search" id="home-search-form">
+      <div class="search-field search-where">
         <span>Where</span>
-        <input type="search" name="destination" placeholder="Search destinations" aria-label="Where do you want to go?">
-      </label>
+        <input
+          type="search"
+          id="destination-input"
+          name="destination"
+          value="<%= typeof selectedDestination !== 'undefined' ? selectedDestination : '' %>"
+          placeholder="Search destinations"
+          aria-label="Where do you want to go?"
+          aria-haspopup="listbox"
+          aria-expanded="false"
+          autocomplete="off"
+        >
+        <input type="hidden" id="search-latitude" name="lat">
+        <input type="hidden" id="search-longitude" name="lng">
+
+        <div class="destination-menu" id="destination-menu" role="listbox" aria-label="Choose a destination">
+          <p class="destination-menu-title">Choose a destination</p>
+          <button type="button" class="nearby-option" id="nearby-option" role="option">
+            <span class="destination-icon"><i class="fa-solid fa-location-crosshairs"></i></span>
+            <span>
+              <strong>Nearby</strong>
+              <small>Find stays near your current location</small>
+            </span>
+          </button>
+          <div class="destination-divider"></div>
+          <div class="destination-options">
+            <% (typeof availableLocations !== "undefined" ? availableLocations : []).forEach((location) => { %>
+              <button type="button" class="destination-option" data-destination="<%= location %>" role="option">
+                <span class="destination-icon"><i class="fa-solid fa-location-dot"></i></span>
+                <span><strong><%= location %></strong><small>Explore available stays</small></span>
+              </button>
+            <% }) %>
+          </div>
+          <p class="location-status" id="location-status" aria-live="polite"></p>
+        </div>
+      </div>
       <label class="search-field">
         <span>When</span>
         <input type="text" name="dates" placeholder="Add dates" aria-label="Add travel dates">
@@ -65,6 +98,75 @@
         <i class="fa-solid fa-magnifying-glass"></i>
       </button>
     </form>
+
+    <script>
+      (() => {
+        const form = document.getElementById("home-search-form");
+        const input = document.getElementById("destination-input");
+        const menu = document.getElementById("destination-menu");
+        const nearbyButton = document.getElementById("nearby-option");
+        const latitudeInput = document.getElementById("search-latitude");
+        const longitudeInput = document.getElementById("search-longitude");
+        const status = document.getElementById("location-status");
+
+        const openMenu = () => {
+          menu.classList.add("is-open");
+          input.setAttribute("aria-expanded", "true");
+        };
+
+        const closeMenu = () => {
+          menu.classList.remove("is-open");
+          input.setAttribute("aria-expanded", "false");
+        };
+
+        input.addEventListener("focus", openMenu);
+        input.addEventListener("click", openMenu);
+
+        document.querySelectorAll(".destination-option").forEach((option) => {
+          option.addEventListener("click", () => {
+            input.value = option.dataset.destination;
+            latitudeInput.value = "";
+            longitudeInput.value = "";
+            closeMenu();
+            form.submit();
+          });
+        });
+
+        nearbyButton.addEventListener("click", () => {
+          if (!navigator.geolocation) {
+            status.textContent = "Your browser does not support location access.";
+            return;
+          }
+
+          nearbyButton.disabled = true;
+          status.textContent = "Finding your location…";
+          navigator.geolocation.getCurrentPosition(
+            (position) => {
+              input.value = "";
+              latitudeInput.value = position.coords.latitude;
+              longitudeInput.value = position.coords.longitude;
+              form.submit();
+            },
+            () => {
+              nearbyButton.disabled = false;
+              status.textContent = "Location access was blocked. Please allow it or choose a city.";
+            },
+            { enableHighAccuracy: true, timeout: 10000, maximumAge: 300000 }
+          );
+        });
+
+        document.addEventListener("click", (event) => {
+          if (!form.contains(event.target)) closeMenu();
+        });
+
+        input.addEventListener("keydown", (event) => {
+          if (event.key === "Escape") {
+            closeMenu();
+            input.blur();
+          }
+        });
+      })();
+    </script>
   </header>
 <% } else { %>
   <nav class="navbar navbar-expand-md bg-body-light border-bottom sticky-top">

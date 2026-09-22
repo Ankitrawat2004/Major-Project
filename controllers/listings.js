@@ -5,8 +5,65 @@ const mapToken = process.env.MAP_TOKEN;
 const geocodingClient = mbxGeocoding({ accessToken: mapToken });
 
 module.exports.index=async (req, res) => {
-  const allListings = await Listing.find({});
-  res.render("listings/index.ejs", { allListings, isHome: true });
+  const destination = String(req.query.destination || "").trim().slice(0, 80);
+  const latitudeValue = String(req.query.lat || "").trim();
+  const longitudeValue = String(req.query.lng || "").trim();
+  const latitude = Number(latitudeValue);
+  const longitude = Number(longitudeValue);
+  const hasCoordinates =
+    latitudeValue !== "" &&
+    longitudeValue !== "" &&
+    Number.isFinite(latitude) &&
+    Number.isFinite(longitude) &&
+    latitude >= -90 &&
+    latitude <= 90 &&
+    longitude >= -180 &&
+    longitude <= 180;
+
+  let searchMode = null;
+  let listingQuery = {};
+
+  if (hasCoordinates) {
+    searchMode = "nearby";
+    listingQuery = {
+      geometry: {
+        $near: {
+          $geometry: {
+            type: "Point",
+            coordinates: [longitude, latitude],
+          },
+          $maxDistance: 200000,
+        },
+      },
+    };
+  } else if (destination) {
+    searchMode = "destination";
+    const escapedDestination = destination.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const destinationPattern = new RegExp(escapedDestination, "i");
+    listingQuery = {
+      $or: [
+        { location: destinationPattern },
+        { country: destinationPattern },
+        { title: destinationPattern },
+      ],
+    };
+  }
+
+  const [allListings, storedLocations] = await Promise.all([
+    Listing.find(listingQuery).limit(60),
+    Listing.distinct("location"),
+  ]);
+  const availableLocations = storedLocations
+    .filter(Boolean)
+    .sort((first, second) => first.localeCompare(second));
+
+  res.render("listings/index.ejs", {
+    allListings,
+    availableLocations,
+    selectedDestination: destination,
+    searchMode,
+    isHome: true,
+  });
 };
 
 module.exports.renderNewForm=(req, res) => {
